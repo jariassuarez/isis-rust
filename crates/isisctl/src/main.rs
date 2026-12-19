@@ -11,10 +11,10 @@ use isis_rpc::{RpcRequest, send_request};
 #[command(name = "isisctl", version, about)]
 struct Cli {
     /// Path to `isisd` Unix control socket.
-    #[arg(short, long, default_value = "/run/isisd.sock")]
+    #[arg(short, long, global = true, default_value = "/run/isisd.sock")]
     socket: PathBuf,
     /// Pretty-print JSON output.
-    #[arg(long)]
+    #[arg(long, global = true)]
     json: bool,
     /// Command to execute.
     #[command(subcommand)]
@@ -75,8 +75,10 @@ mod tests {
             "snapshot",
             "reload",
         ] {
-            let parsed = Cli::try_parse_from(["isisctl", "--socket", "/tmp/a.sock", "--json", sub]);
-            assert!(parsed.is_ok(), "failed to parse subcommand {sub}");
+            let before = Cli::try_parse_from(["isisctl", "--socket", "/tmp/a.sock", "--json", sub]);
+            assert!(before.is_ok(), "failed to parse subcommand {sub}");
+            let after = Cli::try_parse_from(["isisctl", "--socket", "/tmp/a.sock", sub, "--json"]);
+            assert!(after.is_ok(), "failed to parse trailing --json for {sub}");
         }
     }
 }
