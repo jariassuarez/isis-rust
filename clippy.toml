@@ -1,0 +1,1 @@
+doc-valid-idents = ["IPv4", "IPv6", "LSDB", "LFIB", "SRGB", "Netlink", "AllL1IS", "AllL2IS", "AllISs", "CSNP", "PSNP", "LSP", "IIH", "TLV", "MSD"]

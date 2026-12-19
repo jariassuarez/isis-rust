@@ -12,8 +12,12 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+isis-wire.workspace = true
 ipnet.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml_ng.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
