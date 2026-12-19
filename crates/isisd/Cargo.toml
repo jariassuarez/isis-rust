@@ -1,0 +1,25 @@
+[package]
+name = "isisd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+isis-config.workspace = true
+isis-core.workspace = true
+isis-net.workspace = true
+isis-rpc.workspace = true
+isis-wire.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+nix.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
