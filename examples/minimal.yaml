@@ -1,0 +1,8 @@
+hostname: sat-1
+net: 49.0001.1921.6800.1001.00
+router_id: 10.255.0.1
+interfaces:
+  - name: lo
+    passive: true
+  - name: eth0
+    metric: 10

@@ -27,12 +27,13 @@ pub enum ConfigError {
 
 /// IS-IS routing level in config files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
 pub enum ConfigLevel {
     /// Level 1 only.
+    #[serde(rename = "level-1", alias = "level1")]
     Level1,
     /// Level 2 only (default).
     #[default]
+    #[serde(rename = "level-2", alias = "level2")]
     Level2,
 }
 
@@ -377,5 +378,18 @@ interfaces:
         );
         assert!(IsisConfig::from_yaml_str("hostname: a\nnet: 49.0001.1921.6800.1001.00\nrouter_id: 1.1.1.1\ninterfaces:\n  - name: eth0\n  - name: eth0\n").is_err());
         assert!(IsisConfig::from_yaml_str("hostname: a\nnet: 49.0001.1921.6800.1001.00\nrouter_id: 1.1.1.1\ninterfaces:\n  - name: eth0\n    metric: 0\n").is_err());
+    }
+
+    #[test]
+    fn bundled_example_configs_validate() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        for name in ["minimal.yaml", "sr-mpls.yaml"] {
+            let p = root.join(name);
+            assert!(
+                IsisConfig::from_file(&p).is_ok(),
+                "example config {} failed validation",
+                p.display()
+            );
+        }
     }
 }

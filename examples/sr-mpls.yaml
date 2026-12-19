@@ -1,0 +1,30 @@
+hostname: sat-1
+net: 49.0001.1921.6800.1001.00
+router_id: 10.255.0.1
+level: level-2
+ipv6: true
+hello_interval: 2
+hello_multiplier: 3
+lsp_gen_interval_ms: 1000
+
+spf_delay:
+  init_delay_ms: 50
+  short_delay_ms: 100
+  long_delay_ms: 5000
+  holddown_ms: 5000
+  time_to_learn_ms: 500
+
+segment_routing:
+  enabled: true
+  srgb_base: 16000
+  srgb_range: 8000
+  node_msd: 8
+  node_prefix_sid_index: 1
+
+interfaces:
+  - name: lo
+    passive: true
+  - name: eth0
+    metric: 10
+  - name: eth1
+    metric: 20
