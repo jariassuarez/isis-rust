@@ -161,7 +161,7 @@ impl RtnetlinkFibBackend {
         let proto = RouteProtocol::Other(RTPROT_ISIS);
         let mut msg = match entry.prefix {
             IpNet::V4(v4) => {
-                let mut builder = RouteMessageBuilder::<Ipv4Addr>::new()
+                let mut builder = RouteMessageBuilder::<Ipv4Addr>::new_static()
                     .destination_prefix(v4.network(), v4.prefix_len())
                     .protocol(proto)
                     .priority(entry.metric);
@@ -194,7 +194,7 @@ impl RtnetlinkFibBackend {
                 builder.build()
             }
             IpNet::V6(v6) => {
-                let mut builder = RouteMessageBuilder::<Ipv6Addr>::new()
+                let mut builder = RouteMessageBuilder::<Ipv6Addr>::new_static()
                     .destination_prefix(v6.network(), v6.prefix_len())
                     .protocol(proto)
                     .priority(entry.metric);
@@ -234,7 +234,7 @@ impl RtnetlinkFibBackend {
         let if_idx = *if_map
             .get(&entry.nexthop.interface)
             .ok_or_else(|| NetError::InterfaceNotFound(entry.nexthop.interface.clone()))?;
-        let mut msg = RouteMessageBuilder::<MplsLabel>::new()
+        let mut msg = RouteMessageBuilder::<MplsLabel>::new_static()
             .label(MplsLabel::new(entry.in_label, 0, true, 0))
             .protocol(RouteProtocol::Other(RTPROT_ISIS))
             .output_interface(if_idx)
@@ -379,7 +379,8 @@ pub async fn discover_interfaces(handle: &Handle) -> Result<Vec<KernelInterface>
             if let AddressAttribute::Address(ip) = attr {
                 match ip {
                     IpAddr::V4(v4) => {
-                        if entry.ipv4.is_none()
+                        if !v4.is_loopback()
+                            && entry.ipv4.is_none()
                             && let Ok(net) = Ipv4Net::new(v4, prefix_len)
                         {
                             entry.ipv4 = Some(net);
@@ -451,8 +452,20 @@ mod tests {
         if_map.insert("eth0".to_string(), 2);
         if_map.insert("eth1".to_string(), 3);
 
-        assert!(RtnetlinkFibBackend::build_ip_route_message(&ip, &if_map).is_ok());
-        assert!(RtnetlinkFibBackend::build_mpls_route_message(&lbl, &if_map).is_ok());
+        assert!(
+            RtnetlinkFibBackend::build_ip_route_message(&ip, &if_map).is_ok_and(|msg| {
+                msg.header.kind == netlink_packet_route::route::RouteType::Unicast
+                    && msg.header.table == netlink_packet_route::route::RouteHeader::RT_TABLE_MAIN
+                    && msg.header.scope == netlink_packet_route::route::RouteScope::Universe
+            })
+        );
+        assert!(
+            RtnetlinkFibBackend::build_mpls_route_message(&lbl, &if_map).is_ok_and(|msg| {
+                msg.header.kind == netlink_packet_route::route::RouteType::Unicast
+                    && msg.header.table == netlink_packet_route::route::RouteHeader::RT_TABLE_MAIN
+                    && msg.header.scope == netlink_packet_route::route::RouteScope::Universe
+            })
+        );
 
         let v6_ip = RouteEntry {
             prefix: IpNet::V6(
@@ -466,7 +479,13 @@ mod tests {
             metric: 10,
             mpls_push_label: None,
         };
-        assert!(RtnetlinkFibBackend::build_ip_route_message(&v6_ip, &if_map).is_ok());
+        assert!(
+            RtnetlinkFibBackend::build_ip_route_message(&v6_ip, &if_map).is_ok_and(|msg| {
+                msg.header.kind == netlink_packet_route::route::RouteType::Unicast
+                    && msg.header.table == netlink_packet_route::route::RouteHeader::RT_TABLE_MAIN
+                    && msg.header.scope == netlink_packet_route::route::RouteScope::Universe
+            })
+        );
 
         let ecmp = RouteEntry {
             prefix: p,

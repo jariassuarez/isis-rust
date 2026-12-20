@@ -274,6 +274,16 @@ fn three_router_sr_mpls_chain_converges_and_programs_labels() {
             .any(|r| r.prefix == r3_v6 && r.metric == 20)
     );
 
+    // A packet arriving at the SID owner must terminate locally.
+    for (name, label) in [("R1", 16001), ("R2", 16002), ("R3", 16003)] {
+        assert!(bus.routers[name].labels().iter().any(|entry| {
+            entry.in_label == label
+                && entry.action == MplsLabelAction::Pop
+                && entry.nexthop.interface == "lo"
+                && entry.nexthop.gateway.is_none()
+        }));
+    }
+
     // R2 (transit) must program PHP Pop for incoming label 16003 -> R3!
     let r2_lbl = bus.routers["R2"]
         .labels()

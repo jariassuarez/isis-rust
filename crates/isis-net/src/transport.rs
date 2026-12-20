@@ -73,12 +73,12 @@ pub struct IsisL2Socket {
 }
 
 impl IsisL2Socket {
-    /// Open and bind an `AF_PACKET` raw socket on `iface` (`_if_index`, `src_mac`).
+    /// Open and bind an `AF_PACKET` raw socket on `iface` (`if_index`, `src_mac`).
     ///
     /// # Errors
     ///
-    /// Returns [`NetError`] if socket creation or `SO_BINDTODEVICE` fails.
-    pub fn bind(iface: &str, _if_index: u32, src_mac: [u8; 6]) -> Result<Self, NetError> {
+    /// Returns [`NetError`] if socket creation, address lookup or packet binding fails.
+    pub fn bind(iface: &str, if_index: u32, src_mac: [u8; 6]) -> Result<Self, NetError> {
         // ETH_P_ALL (0x0003) in network byte order.
         let proto = Protocol::from(i32::from(0x0003_u16.to_be()));
         let sock =
@@ -90,11 +90,21 @@ impl IsisL2Socket {
             context: format!("set nonblocking on {iface}"),
             source,
         })?;
-        sock.bind_device(Some(iface.as_bytes()))
-            .map_err(|source| NetError::Io {
-                context: format!("SO_BINDTODEVICE {iface}"),
+        // AF_PACKET send() needs a bound sockaddr_ll with a real ifindex.
+        let address = nix::ifaddrs::getifaddrs()
+            .map_err(|source| NetError::Nix {
+                context: format!("resolve packet interface {iface}"),
                 source,
-            })?;
+            })?
+            .filter(|item| item.interface_name == iface)
+            .filter_map(|item| item.address)
+            .find_map(|address| address.as_link_addr().copied())
+            .filter(|link| link.ifindex() == if_index as usize)
+            .ok_or_else(|| NetError::InterfaceNotFound(iface.to_owned()))?;
+        nix::sys::socket::bind(sock.as_raw_fd(), &address).map_err(|source| NetError::Nix {
+            context: format!("bind packet socket on {iface}"),
+            source,
+        })?;
         let fd: OwnedFd = sock.into();
         #[allow(deprecated)] // OwnedFd guarantees I/O safety under forbid(unsafe_code)
         let inner = AsyncFd::new(fd).map_err(|source| NetError::Io {

@@ -291,6 +291,26 @@ pub fn compute_spf_and_sr(
         }
     }
 
+    // Terminate traffic carrying this node's own Prefix-SID on loopback.
+    if sr_cfg.enabled
+        && let Some(index) = sr_cfg.node_prefix_sid_index
+        && index < sr_cfg.srgb_range
+        && let Some(label) = sr_cfg.srgb_base.checked_add(index)
+        && let Some(lo) = interfaces.iter().find(|i| i.name == "lo" && i.up)
+    {
+        mpls_lfib.insert(
+            label,
+            MplsLabelEntry {
+                in_label: label,
+                action: MplsLabelAction::Pop,
+                nexthop: Nexthop {
+                    interface: lo.name.clone(),
+                    gateway: None,
+                },
+            },
+        );
+    }
+
     // Install local Adjacency-SID Pop entries when SR-MPLS is enabled.
     if sr_cfg.enabled {
         for peer in peers {
